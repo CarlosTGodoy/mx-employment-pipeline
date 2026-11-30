@@ -1,0 +1,20 @@
+indicators:
+  - id: "6200093960"
+    name: economically_active_population
+    source: BISE
+    areas: ["0"]
+
+  - id: "6200093954"
+    name: employed_population
+    source: BISE
+    areas: ["0"]
+
+  - id: "6200093973"
+    name: unemployed_population
+    source: BISE
+    areas: ["0"]
+
+  - id: "6200093709"
+    name: informal_sector_population
+    source: BISE
+    areas: ["0"]
