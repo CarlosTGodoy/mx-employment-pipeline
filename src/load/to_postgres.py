@@ -34,20 +34,14 @@ def configured_prefixes(config_path: Path) -> set[str]:
 
 
 def latest_raw_files(raw_dir: Path, wanted: set[str]) -> list[Path]:
-    """Return the newest file for each configured source/indicator/area.
-
-    Filenames look like BISE_6200093973_0_20261125T205618Z.json, so sorting by name
-    puts the most recent timestamp last for each prefix. Files whose prefix is not in
-    `wanted` (indicators or areas removed from the config) are ignored.
-    """
+    """Return the newest file (by timestamp in the name) for each prefix in `wanted`."""
     latest: dict[str, Path] = {}
     for path in sorted(raw_dir.glob("*.json")):
         prefix = path.stem.rsplit("_", 1)[0]  # BISE_6200093973_0
         if prefix in wanted:
             latest[prefix] = path
 
-    # Every configured indicator must have a file: the load replaces the whole table,
-    # so a missing file would silently delete that indicator's rows.
+    # A missing file would make replace_with_latest delete that indicator's rows.
     missing = sorted(wanted - latest.keys())
     if missing:
         raise SystemExit(
@@ -57,11 +51,7 @@ def latest_raw_files(raw_dir: Path, wanted: set[str]) -> list[Path]:
 
 
 def parse_file(path: Path) -> pd.DataFrame:
-    """Flatten one API response into one row per observation.
-
-    Raises ValueError (naming the file) if the file has no usable observations
-    or if any row is missing a primary-key value.
-    """
+    """Flatten one API response into one row per observation. Raises ValueError if invalid."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -78,8 +68,7 @@ def parse_file(path: Path) -> pd.DataFrame:
             logger.warning("%s: series #%d has no observations, skipping", path.name, position)
             continue
 
-        # reindex guarantees every expected column exists: a field the API left out
-        # becomes NaN instead of raising KeyError further down.
+        # reindex: a field the API left out becomes NaN instead of a KeyError.
         df = (
             pd.DataFrame(observations)
             .reindex(columns=list(OBSERVATION_COLUMNS))
@@ -101,7 +90,6 @@ def parse_file(path: Path) -> pd.DataFrame:
     if df.duplicated(subset=PRIMARY_KEY).any():
         raise ValueError(f"{path.name}: duplicated {PRIMARY_KEY} rows")
 
-    # pandas represents missing values as NaN; the database needs None (NULL).
     return df.astype(object).where(df.notna(), None)
 
 
@@ -113,16 +101,7 @@ def run_ddl(engine: Engine, files: list[Path]) -> None:
 
 
 def replace_with_latest(engine: Engine, frames: dict[str, pd.DataFrame]) -> None:
-    """Make the table match exactly the given files, in a single transaction.
-
-    1. Upsert every row (insert new keys, update existing ones). Updated rows get
-       the current file in `source_file`.
-    2. Delete every row whose `source_file` is not one of the current files: those
-       are keys the latest download no longer contains (revised or removed by INEGI,
-       or indicators dropped from the config).
-
-    If anything fails, the transaction rolls back and the table is left as it was.
-    """
+    """Upsert every file, then delete rows from older files, in a single transaction."""
     table = Table(RAW_TABLE, MetaData(), schema=RAW_SCHEMA, autoload_with=engine)
     stmt = insert(table)
     updates = {col: stmt.excluded[col] for col in TABLE_COLUMNS if col not in PRIMARY_KEY}
@@ -145,8 +124,7 @@ def main() -> None:
     load_dotenv()
 
     files = latest_raw_files(RAW_DIR, configured_prefixes(CONFIG_PATH))
-
-    # Parse everything before touching the database, so a bad file changes nothing.
+    # Parse everything first, so a bad file changes nothing in the database.
     frames = {path.name: parse_file(path) for path in files}
 
     engine = get_engine()

@@ -146,7 +146,6 @@ def main() -> None:
                     logger.error("%s", exc)
                     failures.append(f"{indicator_id}/{area}")
                 except OSError as exc:
-                    # A failed write must not abort the remaining downloads.
                     logger.error("Could not save %s/%s: %s", indicator_id, area, exc)
                     failures.append(f"{indicator_id}/{area}")
 
