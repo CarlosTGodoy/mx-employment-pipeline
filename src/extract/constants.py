@@ -17,7 +17,7 @@ RETRY_BACKOFF_FACTOR = 2
 RETRY_STATUS_CODES = (429, 500, 502, 503, 504)
 
 # --- Config validation ---
-REQUIRED_INDICATOR_KEYS = ("id", "source")
+REQUIRED_INDICATOR_KEYS = ("id", "name", "label", "source")
 
 # --- Paths ---
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

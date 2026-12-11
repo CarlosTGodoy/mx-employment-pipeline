@@ -1,3 +1,5 @@
+-- New columns: add them here AND as ALTER TABLE ... ADD COLUMN IF NOT EXISTS below,
+-- because CREATE TABLE IF NOT EXISTS skips tables that already exist.
 CREATE TABLE IF NOT EXISTS raw.inegi_observations (
     indicator_id        TEXT        NOT NULL,
     geo_code            TEXT        NOT NULL,
